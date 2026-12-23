@@ -101,15 +101,11 @@ export default function Dashboard() {
   const selectedPatient = patients.find(p => p.patient.id === selectedPatientId) || null;
 
   // Patient Management Handlers
-  const handleAddPatient = useCallback((patient: PatientContext) => {
-    setPatients(prev => [...prev, patient]);
-    setSelectedPatientId(patient.patient.id);
-    setIntelStatus('complete');
-  }, []);
-
   const handleSelectPatient = useCallback((patientId: string) => {
     setSelectedPatientId(patientId);
     setIntelStatus('complete');
+    setFilteredData(null);
+    setConsultationNotes('');
     // Reset other agents when switching patients
     setSafetyStatus('idle');
     setScribeStatus('idle');
@@ -120,6 +116,12 @@ export default function Dashboard() {
     setActionOutputs(null);
     setHypothesisOutput(null);
   }, []);
+
+  const handleAddPatient = useCallback((patient: PatientContext) => {
+    setPatients(prev => [patient, ...prev]);
+    handleSelectPatient(patient.patient.id);
+    setCurrentPage('intel');
+  }, [handleSelectPatient]);
 
   const handleRemovePatient = useCallback((patientId: string) => {
     setPatients(prev => prev.filter(p => p.patient.id !== patientId));
