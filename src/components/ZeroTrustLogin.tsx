@@ -2,7 +2,7 @@
 // Role selection interface for staff authentication
 
 import React, { useState } from 'react';
-import { PhoneCall, Shield, User, BadgeCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { CalendarDays, PhoneCall, Shield, User, BadgeCheck, AlertCircle, Loader2 } from 'lucide-react';
 import type { ClinicalRole } from '../types/accessControl';
 import { ROLE_METADATA } from '../types/accessControl';
 import { getAllRoles, getAccessSummary } from '../utils/accessPolicy';
@@ -13,7 +13,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 
-const demoBase = (import.meta.env.VITE_MEDIAGENT_DEMO_URL || 'http://127.0.0.1:13000/en').replace(/\/+$/, '');
+const demoBase = (import.meta.env.VITE_MEDIAGENT_DEMO_URL || 'http://localhost:13002/en').replace(/\/+$/, '');
 
 function TelemedicineCard() {
   return (
@@ -54,6 +54,49 @@ function TelemedicineCard() {
         <p className="text-xs text-muted-foreground">
           Both options require the MediAgent demo server to be running.
         </p>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ReceptionistCard() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="rounded-xl border bg-card p-4 text-left text-card-foreground shadow-sm transition-all hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex h-full items-start gap-3">
+            <span className="rounded-lg bg-sky-500/10 p-2 text-sky-500">
+              <CalendarDays className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="flex flex-1 flex-col items-start">
+              <span className="mb-1 text-sm font-semibold">Receptionist</span>
+              <span className="mb-3 text-xs text-muted-foreground">
+                Confirm appointments on the clinic calendar and check follow-up tasks.
+              </span>
+              <span className="mb-1.5 text-xs text-muted-foreground">Receptionist sign-in required</span>
+              <span className="rounded-full border px-1.5 text-[10px] font-semibold">Clinic scheduling</span>
+            </span>
+          </span>
+        </button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Receptionist</DialogTitle>
+          <DialogDescription>
+            Already signed in as a receptionist? Open the clinic calendar. Otherwise, select
+            “Sign in as receptionist” on the MediAgent demo page.
+          </DialogDescription>
+        </DialogHeader>
+        <Button asChild>
+          <a href={`${demoBase}/portal?tab=scheduling&view=clinic`}>Open clinic calendar</a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href={`${demoBase}/demo`}>Go to demo sign-in</a>
+        </Button>
+        <p className="text-xs text-muted-foreground">Requires the MediAgent demo server. Use fictional appointments only.</p>
       </DialogContent>
     </Dialog>
   );
@@ -195,6 +238,7 @@ export function ZeroTrustLogin({ onLogin }: ZeroTrustLoginProps) {
               );
             })}
             <TelemedicineCard />
+            <ReceptionistCard />
           </div>
 
           {/* Footer */}
