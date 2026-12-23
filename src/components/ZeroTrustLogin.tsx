@@ -2,15 +2,62 @@
 // Role selection interface for staff authentication
 
 import React, { useState } from 'react';
-import { Shield, User, BadgeCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { PhoneCall, Shield, User, BadgeCheck, AlertCircle, Loader2 } from 'lucide-react';
 import type { ClinicalRole } from '../types/accessControl';
 import { ROLE_METADATA } from '../types/accessControl';
 import { getAllRoles, getAccessSummary } from '../utils/accessPolicy';
 import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
+
+const demoBase = (import.meta.env.VITE_MEDIAGENT_DEMO_URL || 'http://127.0.0.1:13000/en').replace(/\/+$/, '');
+
+function TelemedicineCard() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="rounded-xl border bg-card p-4 text-left text-card-foreground shadow-sm transition-all hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex h-full items-start gap-3">
+            <span className="rounded-lg bg-primary/10 p-2 text-primary">
+              <PhoneCall className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="flex flex-1 flex-col items-start">
+              <span className="mb-1 text-sm font-semibold">Telemedicine</span>
+              <span className="mb-3 text-xs text-muted-foreground">
+                Try the patient voice assistant or a simulated phone call.
+              </span>
+              <span className="mb-1.5 text-xs text-muted-foreground">No staff sign-in required</span>
+              <span className="rounded-full border px-1.5 text-[10px] font-semibold">Patient demo</span>
+            </span>
+          </span>
+        </button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Telemedicine</DialogTitle>
+          <DialogDescription>
+            Use fictional details only. These demos do not connect you to a doctor.
+          </DialogDescription>
+        </DialogHeader>
+        <Button asChild>
+          <a href={`${demoBase}/assistant`}>Open voice assistant</a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href={`${demoBase}/telephone-demo`}>Try a simulated call</a>
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          Both options require the MediAgent demo server to be running.
+        </p>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 interface ZeroTrustLoginProps {
   onLogin: (staffId: string, staffName: string, role: ClinicalRole) => void;
@@ -95,7 +142,7 @@ export function ZeroTrustLogin({ onLogin }: ZeroTrustLoginProps) {
             </div>
             <h1 className="text-2xl font-bold mb-2">Zero Trust Access Control</h1>
             <p className="text-muted-foreground max-w-md mx-auto">
-              Select your clinical role to begin. Access to patient data is controlled by your role and the clinical context.
+              Choose a staff role or open Telemedicine as a patient. Access to patient data is controlled by your role and the clinical context.
             </p>
           </div>
 
@@ -147,12 +194,13 @@ export function ZeroTrustLogin({ onLogin }: ZeroTrustLoginProps) {
                 </Card>
               );
             })}
+            <TelemedicineCard />
           </div>
 
           {/* Footer */}
           <div className="mt-8 text-center">
             <p className="text-xs text-muted-foreground">
-              All access is logged and audited. Select your role to continue.
+              Staff access is logged and audited.
             </p>
           </div>
         </div>
