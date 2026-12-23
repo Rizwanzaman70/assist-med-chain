@@ -3,8 +3,9 @@
  * Allows adding, selecting, and removing patients
  */
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Plus, User, Trash2, Search, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Plus, User, Trash2, Search } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Card } from './ui/card';
@@ -82,94 +83,35 @@ export function PatientListSidebar({
 }: PatientListSidebarProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
-  // PATIENT SEARCH CHANGE - New state for add patient search
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchAddTerm, setSearchAddTerm] = useState('');
-  const [validationError, setValidationError] = useState('');
-  const searchContainerRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState('');
+  const query = normalize(searchTerm);
+  const matches = ({ patient }: PatientContext) =>
+    normalize(patient.name).includes(query) || patient.id.toLowerCase().includes(query);
+  const filteredPatients = patients.filter(matches);
+  const available = query ? unregisteredPatients.filter(p =>
+    matches(p) && !patients.some(existing => existing.patient.id === p.patient.id)
+  ) : [];
 
-  // PATIENT SEARCH CHANGE - Filter unregistered patients not already on dashboard
-  const availablePatients = unregisteredPatients.filter(
-    up => !patients.some(p => p.patient.id === up.patient.id)
-  );
+  function add(record: PatientContext) {
+    onAddPatient(record);
+    setCreating(false);
+    setSearchTerm('');
+    setError('');
+  }
 
-  // PATIENT SEARCH CHANGE - Filter dropdown results
-  const searchResults = searchAddTerm.trim().length >= 2
-    ? availablePatients.filter(p => {
-        const term = searchAddTerm.toLowerCase();
-        return p.patient.name.toLowerCase().includes(term) ||
-               p.patient.id.toLowerCase().includes(term);
-      }).slice(0, 6)
-    : [];
-
-  const noResults = searchAddTerm.trim().length >= 2 && searchResults.length === 0;
-
-  // PATIENT SEARCH CHANGE - Handle click outside to close search
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        setIsSearchOpen(false);
-        setSearchAddTerm('');
-        setValidationError('');
-      }
-    };
-    if (isSearchOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isSearchOpen]);
-
-  // PATIENT SEARCH CHANGE - Handle Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsSearchOpen(false);
-        setSearchAddTerm('');
-        setValidationError('');
-      }
-    };
-    if (isSearchOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-    }
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isSearchOpen]);
-
-  // PATIENT SEARCH CHANGE - Focus input when search opens
-  useEffect(() => {
-    if (isSearchOpen) {
-      searchInputRef.current?.focus();
-    }
-  }, [isSearchOpen]);
-
-  // PATIENT SEARCH CHANGE - Open search instead of auto-adding
-  const handleOpenSearch = () => {
-    setIsSearchOpen(true);
-    setSearchAddTerm('');
-    setValidationError('');
-  };
-
-  // PATIENT SEARCH CHANGE - Select patient from dropdown
-  const handleSelectFromDropdown = useCallback((patient: PatientContext) => {
-    onAddPatient(patient);
-    setIsSearchOpen(false);
-    setSearchAddTerm('');
-    setValidationError('');
-  }, [onAddPatient]);
-
-  // PATIENT SEARCH CHANGE - Validate on submit attempt
-  const handleSearchSubmit = () => {
-    if (searchAddTerm.trim().length > 0 && searchResults.length > 0) {
-      setValidationError('Please select a valid patient from the list');
-    } else if (searchAddTerm.trim().length >= 2) {
-      setValidationError('Please select a valid patient from the list');
-    }
-  };
-
-  const filteredPatients = patients.filter(p =>
-    p.patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.patient.id.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const name = String(fields.get('name') || '').trim().replace(/\s+/g, ' ');
+    const birthDate = String(fields.get('birthDate') || '');
+    if (!name) return setError('Enter a patient name.');
+    if (!birthDate || birthDate > localToday()) return setError('Enter a valid birth date through today.');
+    if ([...patients, ...unregisteredPatients].some(({ patient }) =>
+      normalize(patient.name) === normalize(name) && patient.birthDate === birthDate
+    )) return setError('A patient with this name and birth date already exists. Cancel and search for their name.');
+    add(makeRecord(fields, name, birthDate, localToday()));
+  }
 
   return (
     <div className="w-80 border-r bg-muted/30 flex flex-col h-full">
@@ -183,90 +125,55 @@ export function PatientListSidebar({
           <Badge variant="outline">{patients.length}</Badge>
         </div>
 
-        {/* Search */}
         <div className="relative mb-3">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search patients..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9"
-          />
+          <Input aria-label="Search by patient name or ID"
+            placeholder="Search by patient name or ID..." value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)} className="pl-9" />
         </div>
-
-        {/* PATIENT SEARCH CHANGE - Add Patient search UI */}
-        <div ref={searchContainerRef} className="relative">
-          {!isSearchOpen ? (
-            <Button
-              onClick={handleOpenSearch}
-              className="w-full"
-              size="sm"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add New Patient
-            </Button>
-          ) : (
-            <div>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  ref={searchInputRef}
-                  placeholder="Search by patient name or ID..."
-                  value={searchAddTerm}
-                  onChange={(e) => {
-                    setSearchAddTerm(e.target.value);
-                    setValidationError('');
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleSearchSubmit();
-                    }
-                  }}
-                  className="pl-9 pr-8"
-                />
-                <button
-                  onClick={() => {
-                    setIsSearchOpen(false);
-                    setSearchAddTerm('');
-                    setValidationError('');
-                  }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+        {!query && <Button className="w-full" size="sm" onClick={() => setCreating(true)}>
+          <Plus className="w-4 h-4 mr-2" /> Add New Patient
+        </Button>}
+        {available.length > 0 && <div className="max-h-48 overflow-auto">
+          <p className="text-xs text-muted-foreground mb-1">Select to add to Patients</p>
+          {available.map(record => (
+            <button key={record.patient.id} onClick={() => add(record)}
+              className="block w-full rounded p-2 text-left text-sm hover:bg-primary/10">
+              {record.patient.name} <span className="text-muted-foreground">· {record.patient.id.slice(0,8)}</span>
+            </button>
+          ))}
+        </div>}
+        <Dialog open={creating} onOpenChange={open => { setCreating(open); setError(''); }}>
+          <DialogContent className="max-w-none h-[100dvh] overflow-y-auto border-0 bg-background p-0 sm:rounded-none">
+            <form className="mx-auto w-full max-w-2xl space-y-6 px-6 py-14" onSubmit={save}>
+              <DialogTitle className="text-2xl">Create new user</DialogTitle>
+              <DialogDescription>Register a fictional patient for this session. This will not create a sign-in account.</DialogDescription>
+              <label className="block text-sm">Full name
+                <Input name="name" autoFocus required maxLength={120} defaultValue={query && !/^[0-9a-f-]{8,}$/i.test(query) ? searchTerm.trim() : ''} />
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="text-sm">Date of birth
+                  <Input name="birthDate" type="date" required min="0001-01-01" max={localToday()} />
+                </label>
+                <label className="text-sm">Gender
+                  <select name="gender" defaultValue="unknown" className="block h-10 w-full rounded-md border bg-background px-3">
+                    <option value="unknown">Unknown</option><option value="female">Female</option>
+                    <option value="male">Male</option><option value="other">Other</option>
+                  </select>
+                </label>
               </div>
-
-              {/* PATIENT SEARCH CHANGE - Validation error */}
-              {validationError && (
-                <p className="text-xs text-destructive mt-1">{validationError}</p>
-              )}
-
-              {/* PATIENT SEARCH CHANGE - Dropdown results */}
-              {(searchResults.length > 0 || noResults) && (
-                <div className="absolute z-50 left-0 right-0 mt-1 bg-popover border border-border rounded-md shadow-lg max-h-52 overflow-y-auto">
-                  {searchResults.length > 0 ? (
-                    searchResults.map((patient) => (
-                      <button
-                        key={patient.patient.id}
-                        onClick={() => handleSelectFromDropdown(patient)}
-                        className="w-full text-left px-3 py-2 hover:bg-primary/10 hover:text-primary transition-colors text-sm border-b border-border last:border-b-0"
-                      >
-                        <div className="font-medium truncate">{patient.patient.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          ID: {patient.patient.id.slice(0, 8)}...
-                        </div>
-                      </button>
-                    ))
-                  ) : (
-                    <div className="px-3 py-3 text-sm text-muted-foreground text-center">
-                      No patients found
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+              <p className="text-sm text-muted-foreground">Optional history · Separate entries with commas.</p>
+              <label className="block text-sm">Active conditions<Input name="conditions" /></label>
+              <label className="block text-sm">Current medications<Input name="medications" /></label>
+              <label className="block text-sm">Allergies<Input name="allergies" /></label>
+              {error && <p role="alert" className="text-destructive">{error}</p>}
+              <div className="flex flex-wrap justify-end gap-3">
+                <Button type="button" variant="outline" onClick={() => { setCreating(false); setError(''); }}>Cancel</Button>
+                <Button type="submit">Save patient</Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Patient List */}
@@ -274,7 +181,12 @@ export function PatientListSidebar({
         <div className="p-2 space-y-2">
           {filteredPatients.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground text-sm">
-              {searchTerm ? 'No patients found' : 'No patients yet. Click "Add New Patient" to start.'}
+              {available.length ? 'No matches in your current list.' : <>
+                <p role="status">{query ? 'No patients found' : 'No patients yet'}</p>
+                <Button size="sm" className="mt-3" onClick={() => setCreating(true)}>
+                  <Plus className="mr-2 h-4 w-4" /> Create new user
+                </Button>
+              </>}
             </div>
           ) : (
             filteredPatients.map((patient) => (
@@ -325,4 +237,25 @@ export function PatientListSidebar({
       </ScrollArea>
     </div>
   );
+}
+
+function normalize(value: string) {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function localToday() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function makeRecord(fields: FormData, name: string, birthDate: string, today: string): PatientContext {
+  const age = Number(today.slice(0,4)) - Number(birthDate.slice(0,4)) - Number(today.slice(5) < birthDate.slice(5));
+  const list = (key: string) => String(fields.get(key) || '').split(',').map(v => v.trim()).filter(Boolean);
+  return {
+    patient: { id: crypto.randomUUID(), name, age, birthDate, gender: String(fields.get('gender') || 'unknown') },
+    conditions: list('conditions').map(name => ({name, status: 'active'})),
+    medications: list('medications').map(name => ({name, status: 'active'})),
+    allergies: list('allergies').map(name => ({name, criticality: 'unknown'})),
+    encounters: [],
+  };
 }
